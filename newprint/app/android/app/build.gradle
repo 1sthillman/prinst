@@ -1,0 +1,171 @@
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+android {
+    namespace = "com.mxw01.printpro"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.mxw01.printpro"
+        minSdkVersion 27  // AAudio Exclusive Mode minimum for Voice Morph
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "1.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+        
+        vectorDrawables {
+            useSupportLibrary true
+        }
+        
+        // Voice Morph C++ configuration
+        externalNativeBuild {
+            cmake {
+                cppFlags += "-std=c++17"
+                arguments += "-DANDROID_STL=c++_shared"
+                abiFilters += "arm64-v8a"
+            }
+        }
+    }
+    
+    // Voice Morph CMake build
+    buildFeatures {
+        prefab = true  // Oboe prefab için zorunlu
+    }
+    
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    
+    // Voice Morph packaging
+    packagingOptions {
+        pickFirst("lib/arm64-v8a/libc++_shared.so")
+    }
+    
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_21
+        targetCompatibility JavaVersion.VERSION_21
+    }
+    
+    kotlinOptions {
+        jvmTarget = '21'
+        freeCompilerArgs += [
+            '-opt-in=androidx.compose.material3.ExperimentalMaterial3Api'
+        ]
+    }
+    
+    buildFeatures {
+        compose = true
+        buildConfig = true
+        prefab = true  // Oboe prefab için zorunlu
+    }
+    
+    composeOptions {
+        kotlinCompilerExtensionVersion '1.5.3'
+    }
+    
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+    
+    // Kotlin Coroutines
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3"
+    
+    // Activity Result API for modern file picking
+    implementation "androidx.activity:activity:1.8.2"
+    
+    // Compose - Chat Bot UI icin
+    implementation platform('androidx.compose:compose-bom:2023.10.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.material3:material3:1.1.2'
+    implementation 'androidx.activity:activity-compose:1.8.1'
+    
+    // Lifecycle & ViewModel
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.6.2'
+    
+    // Firebase SDK - PROFESYONEL ARKA PLAN ICIN
+    implementation platform('com.google.firebase:firebase-bom:32.7.0')
+    implementation 'com.google.firebase:firebase-firestore-ktx'
+    implementation 'com.google.firebase:firebase-auth-ktx'
+    
+    // WorkManager - Garantili arka plan
+    implementation "androidx.work:work-runtime-ktx:2.9.0"
+    
+    // Room Database - Kalici kuyruk
+    implementation "androidx.room:room-runtime:2.6.1"
+    implementation "androidx.room:room-ktx:2.6.1"
+    
+    // Media - Bildirim sesi
+    implementation "androidx.media:media:1.7.0"
+    
+    // OkHttp - YouTube scraping icin
+    implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    
+    // WebView - Chat Bot icin
+    implementation "androidx.webkit:webkit:1.8.0"
+    
+    // Chrome Custom Tabs - OAuth icin
+    implementation "androidx.browser:browser:1.7.0"
+    
+    // Google Sign-In - Resmi Google girişi
+    implementation 'com.google.android.gms:play-services-auth:20.7.0'
+    
+    // Gson - JSON parsing
+    implementation "com.google.code.gson:gson:2.10.1"
+    
+    // DataStore - Ayarlar icin
+    implementation 'androidx.datastore:datastore-preferences:1.0.0'
+    
+    // Voice Morph - Audio processing
+    implementation "com.google.oboe:oboe:1.9.3"
+}
+
+apply from: 'capacitor.build.gradle'
+
+// ✅ Google Services - Firebase için
+apply plugin: 'com.google.gms.google-services'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

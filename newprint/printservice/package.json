@@ -1,0 +1,36 @@
+{
+  "name": "PrinterBackgroundService",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "android": "react-native run-android",
+    "start": "react-native start"
+  },
+  "dependencies": {
+    "react": "18.2.0",
+    "react-native": "0.73.0",
+
+    "// --- FOREGROUND SERVICE ---": "",
+    "@supersami/rn-foreground-service": "^2.2.0",
+
+    "// --- FIREBASE ---": "",
+    "@react-native-firebase/app": "^18.0.0",
+    "@react-native-firebase/database": "^18.0.0",
+    "@react-native-firebase/storage": "^18.0.0",
+
+    "// --- BLUETOOTH ---": "",
+    "react-native-bluetooth-classic": "^1.73.0",
+
+    "// --- WORKMANAGER (React Native wrapper) ---": "",
+    "react-native-work-manager": "^1.0.0",
+
+    "// --- DEVICE INFO (pil durumu için) ---": "",
+    "react-native-device-info": "^10.13.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.20.0",
+    "@types/react": "^18.2.6",
+    "@types/react-native": "^0.73.0",
+    "typescript": "5.0.4"
+  }
+}

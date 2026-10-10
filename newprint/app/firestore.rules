@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============================================
+    // HELPER FUNCTIONS
+    // ============================================
+    
+    // Helper function: Admin kontrolü
+    function isAdmin() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isAdmin == true;
+    }
+    
+    // Helper function: Kullanıcı banlı mı?
+    function isBanned() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.keys().hasAny(['isBanned']) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isBanned == true;
+    }
+    
+    // Helper function: Kullanıcı profili var mı?
+    function userExists() {
+      return request.auth != null && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+    
+    // Helper function: Device ID banlı mı?
+    function isDeviceBanned(deviceId) {
+      return exists(/databases/$(database)/documents/bannedDevices/$(deviceId));
+    }
+    
+    // Helper function: IP banlı mı?
+    function isIPBanned(ip) {
+      return exists(/databases/$(database)/documents/bannedIPs/$(ip));
+    }
+    
+    // Helper function: Anonymous kullanıcı mı?
+    function isAnonymous() {
+      return request.auth != null && 
+             request.auth.token.firebase.sign_in_provider == 'anonymous';
+    }
+    
+    // Helper function: ST operatörü mı? (Anonymous veya Admin)
+    function isSTOperator() {
+      return isAnonymous() || isAdmin();
+    }
+    
+    // ============================================
+    // DONATIONS COLLECTION - HİBRİT RULES
+    // ============================================
+    
+    match /donations/{donationId} {
+      // ✅ OKUMA: Herkes okuyabilir (ST Page, Ana sayfa)
+      allow read: if true;
+      
+      // ✅ OLUŞTURMA: Herkes bağış oluşturabilir (anonymous dahil)
+      // Validation: Gerekli alanlar kontrol edilir
+      allow create: if request.resource.data.donorName is string &&
+                      request.resource.data.amount is number &&
+                      request.resource.data.amount > 0 &&
+                      request.resource.data.keys().hasAny(['isBanner']) &&
+                      request.resource.data.isBanner is bool;
+      
+      // ✅ GÜNCELLEME: ST Operatörü, Admin veya Bağış Sahibi
+      // ST operatörü: Status değişikliği (pending → printing → completed/error)
+      // Admin: Tüm alanları değiştirebilir
+      // Bağış sahibi: Kendi bağışını güncelleyebilir
+      allow update: if isSTOperator() || 
+                      isAdmin() || 
+                      (request.auth != null && 
+                       resource.data.userId != null && 
+                       request.auth.uid == resource.data.userId);
+      
+      // ✅ SİLME: ST Operatörü veya Admin
+      // ST operatörü: Yazdırılan/hatalı bağışları silebilir
+      // Admin: Tüm bağışları silebilir
+      allow delete: if isSTOperator() || isAdmin();
+    }
+    
+    // ============================================
+    // USERS COLLECTION - PROFIL & BAKİYE
+    // ============================================
+    
+    match /users/{userId} {
+      // ✅ OKUMA: Kullanıcı kendi profilini VEYA admin tüm kullanıcıları okuyabilir
+      allow read: if (request.auth != null && request.auth.uid == userId) || 
+                    isAdmin();
+      
+      // ✅ OLUŞTURMA: 
+      // 1. Kullanıcı kendi profilini oluşturabilir
+      // 2. VEYA giriş yapmış herkes YouTube bağışçısı için profil oluşturabilir (YouTube sistemi için)
+      allow create: if (request.auth != null && request.auth.uid == userId) ||
+                      (request.auth != null && request.resource.data.keys().hasAny(['createdBy']) && 
+                       request.resource.data.createdBy == 'youtube_auto');
+      
+      // ✅ GÜNCELLEME: 
+      // 1. Admin tüm kullanıcıları güncelleyebilir
+      // 2. VEYA kullanıcı kendi profilini güncelleyebilir  
+      // 3. VEYA giriş yapmış herkes YouTube bağışçısı profilini güncelleyebilir (bakiye ekleme için)
+      allow update: if isAdmin() || 
+                      (request.auth != null && request.auth.uid == userId) ||
+                      (request.auth != null && resource.data.keys().hasAny(['createdBy']) && 
+                       resource.data.createdBy == 'youtube_auto');
+      
+      // ✅ SİLME: Sadece admin silebilir
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================
+    // ADMIN ACTIONS COLLECTION - LOG
+    // ============================================
+    
+    match /adminActions/{actionId} {
+      // ✅ OKUMA: Sadece admin'ler okuyabilir
+      allow read: if isAdmin();
+      
+      // ✅ OLUŞTURMA: Sadece admin'ler oluşturabilir
+      allow create: if isAdmin();
+      
+      // ✅ GÜNCELLEME/SİLME: Kimse güncelleyemez/silemez (log integrity)
+      allow update, delete: if false;
+    }
+    
+    // ============================================
+    // COUPONS COLLECTION - KUPON SİSTEMİ
+    // ============================================
+    
+    match /coupons/{couponId} {
+      // ✅ OKUMA: Herkes okuyabilir (kupon kontrolü için)
+      allow read: if true;
+      
+      // ✅ OLUŞTURMA: Sadece admin oluşturabilir
+      allow create: if isAdmin();
+      
+      // ✅ GÜNCELLEME: Herkes güncelleyebilir (kupon kullanımı için gerekli)
+      allow update: if true;
+      
+      // ✅ SİLME: Herkes silebilir (kullanım hakkı bitince otomatik silme için)
+      allow delete: if true;
+    }
+    
+    // ============================================
+    // TRANSACTIONS COLLECTION - FİNANSAL İŞLEMLER
+    // ============================================
+    
+    match /transactions/{transactionId} {
+      // ✅ OKUMA: Kullanıcı kendi transaction'larını VEYA admin tüm transaction'ları okuyabilir
+      allow read: if (request.auth != null && 
+                     request.auth.uid == resource.data.userId) || 
+                    isAdmin();
+      
+      // ✅ OLUŞTURMA: 
+      // 1. Admin oluşturabilir
+      // 2. VEYA kullanıcı kendi transaction'ını oluşturabilir
+      // 3. VEYA giriş yapmış herkes YouTube transaction'ı oluşturabilir
+      allow create: if isAdmin() || 
+                      (request.auth != null && 
+                       request.auth.uid == request.resource.data.userId) ||
+                      (request.auth != null && 
+                       request.resource.data.keys().hasAny(['addedBy']) && 
+                       request.resource.data.addedBy == 'youtube_system');
+      
+      // ✅ GÜNCELLEME: Sadece admin güncelleyebilir
+      allow update: if isAdmin();
+      
+      // ✅ SİLME: Kimse silemez (financial integrity)
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // BANNED DEVICES COLLECTION - CİHAZ BANLARI
+    // ============================================
+    
+    match /bannedDevices/{deviceId} {
+      // ✅ OKUMA: Sadece admin okuyabilir
+      allow read: if isAdmin();
+      
+      // ✅ OLUŞTURMA: Sadece admin oluşturabilir
+      allow create: if isAdmin();
+      
+      // ✅ GÜNCELLEME: Sadece admin güncelleyebilir
+      allow update: if isAdmin();
+      
+      // ✅ SİLME: Sadece admin silebilir
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================
+    // BANNED IPS COLLECTION - IP BANLARI
+    // ============================================
+    
+    match /bannedIPs/{ipAddress} {
+      // ✅ OKUMA: Sadece admin okuyabilir
+      allow read: if isAdmin();
+      
+      // ✅ OLUŞTURMA: Sadece admin oluşturabilir
+      allow create: if isAdmin();
+      
+      // ✅ GÜNCELLEME: Sadece admin güncelleyebilir
+      allow update: if isAdmin();
+      
+      // ✅ SİLME: Sadece admin silebilir
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================
+    // YOUTUBE DONATIONS COLLECTION - YOUTUBE BAĞIŞLARI
+    // ============================================
+    
+    match /youtube_donations/{donationId} {
+      // ✅ OKUMA: Giriş yapmış herkes okuyabilir (YouTube monitoring için)
+      allow read: if request.auth != null;
+      
+      // ✅ OLUŞTURMA: Giriş yapmış herkes oluşturabilir (YouTube servis tarafından)
+      allow create: if request.auth != null;
+      
+      // ✅ GÜNCELLEME: Sadece admin güncelleyebilir
+      allow update: if isAdmin();
+      
+      // ✅ SİLME: Kimse silemez (financial integrity)
+      allow delete: if false;
+    }
+    
+    // ============================================
+    // YOUTUBE SESSIONS COLLECTION - YOUTUBE OTURUMLARI
+    // ============================================
+    
+    match /youtube_sessions/{sessionId} {
+      // ✅ OKUMA: Giriş yapmış herkes okuyabilir
+      allow read: if request.auth != null;
+      
+      // ✅ OLUŞTURMA: Giriş yapmış herkes oluşturabilir
+      allow create: if request.auth != null;
+      
+      // ✅ GÜNCELLEME: Giriş yapmış herkes güncelleyebilir
+      allow update: if request.auth != null;
+      
+      // ✅ SİLME: Sadece admin silebilir
+      allow delete: if isAdmin();
+    }
+  }
+}

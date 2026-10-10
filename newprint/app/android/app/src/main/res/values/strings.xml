@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">ST PRINT</string>
+    <string name="title_activity_main">ST PRINT</string>
+    <string name="package_name">com.mxw01.printpro</string>
+    <string name="custom_url_scheme">com.mxw01.printpro</string>
+</resources>

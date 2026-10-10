@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "541277853340",
+    "project_id": "st-para",
+    "storage_bucket": "st-para.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:541277853340:android:691f7be950ecf3ffa6ff59",
+        "android_client_info": {
+          "package_name": "com.mxw01.printpro"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "541277853340-hk8j7lt99l1itr932jppqqe386ho5uht.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBWr91ecVAJuJ_6oatkHhYYpDDsG3ukzXE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "541277853340-hk8j7lt99l1itr932jppqqe386ho5uht.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

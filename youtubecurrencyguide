@@ -1,0 +1,432 @@
+# YouTube Super Chat & Super Sticker — Kapsamlı Para Birimi Rehberi
+
+## Proje Bağlamı
+
+Bu doküman `CurrencyConverter.kt` dosyasının güncellenmesi için hazırlanmıştır.
+Sistem: Kotlin Android + Firebase Firestore
+Görev: YouTube canlı yayın chat'inden scraping ile gelen Super Chat/Super Sticker
+tutarlarını TL'ye çevirip kullanıcı bakiyesine eklemek.
+
+---
+
+## YouTube'dan Gelen Veri Formatı
+
+YouTube Innertube API'si `purchaseAmountText.simpleText` alanında tutarı
+**metin olarak** döndürür. Örnek değerler:
+
+```
+"₺50,00"
+"$5.00"
+"€10,00"
+"CA$20.00"
+"A$15.00"
+"£8.00"
+"¥1,500"
+"₩5,000"
+"₹500"
+"R$25,00"
+"MX$100.00"
+"HK$39.00"
+"NT$150"       ← Tayvan Doları (NTD)
+"SGD 13.98"    ← Boşluklu format
+"CHF 10.00"    ← Boşluklu format
+"zł20,00"      ← Polonya Zlotısı
+"kr100"        ← İskandinav paraları (SEK/NOK/DKK)
+"R50"          ← Güney Afrika Randı
+"฿150"         ← Tayland Bahtı
+"₴100"         ← Ukrayna Grivnası
+```
+
+---
+
+## YouTube Super Chat'te Desteklenen TÜM Para Birimleri
+
+YouTube 95+ ülkede Super Chat'i destekler. Aşağıdaki tüm semboller gelebilir:
+
+### Grup 1: Sembol Çakışması Olan (ÖNCELİKLE UZUN SEMBOLÜ TANI)
+
+```
+CA$   → CAD  (Kanada Doları)
+A$    → AUD  (Avustralya Doları)
+MX$   → MXN  (Meksika Pesosu)
+HK$   → HKD  (Hong Kong Doları)
+NZ$   → NZD  (Yeni Zelanda Doları)
+NT$   → TWD  (Tayvan Doları) — bazen "TWD" yazılır
+S$    → SGD  (Singapur Doları) — bazen "SGD" yazılır
+$     → USD  (ABD Doları) — en son kontrol et
+```
+
+### Grup 2: Benzersiz Semboller
+
+```
+₺     → TRY  (Türk Lirası)
+€     → EUR  (Euro)
+£     → GBP  (İngiliz Sterlini)
+¥     → JPY  (Japon Yeni) veya CNY (Çin Yuanı) — amount büyüklüğüne göre
+₩     → KRW  (Güney Kore Wonu)
+₹     → INR  (Hint Rupisi)
+₴     → UAH  (Ukrayna Grivnası)
+₱     → PHP  (Filipin Pesosu)
+₫     → VND  (Vietnam Dongu)
+฿     → THB  (Tayland Bahtı)
+₡     → CRC  (Kosta Rika Kolonu)
+Q     → GTQ  (Guatemala Ketzalı)
+```
+
+### Grup 3: Metin Tabanlı Semboller (Boşluklu/Boşluksuz Gelebilir)
+
+```
+CHF   → CHF  (İsviçre Frangı)
+SEK   → SEK  (İsveç Kronası)
+NOK   → NOK  (Norveç Kronası)
+DKK   → DKK  (Danimarka Kronası)
+kr    → SEK/NOK/DKK (belirsiz — büyük ihtimal SEK)
+R$    → BRL  (Brezilya Reali)
+R     → ZAR  (Güney Afrika Randı) — sadece R
+zł    → PLN  (Polonya Zlotısı)
+Kč    → CZK  (Çek Kronası)
+Ft    → HUF  (Macar Forinti)
+lei   → RON  (Rumen Leyi)
+kn    → HRK  (Hırvat Kunası — artık EUR kullanıyor ama eski kayıtlarda var)
+₪     → ILS  (İsrail Şekeli)
+AED   → AED  (BAE Dirhemi)
+SAR   → SAR  (Suudi Riyali)
+COP   → COP  (Kolombiya Pesosu)
+ARS   → ARS  (Arjantin Pesosu)
+CLP   → CLP  (Şili Pesosu)
+PEN   → PEN  (Peru Solu)
+```
+
+---
+
+## Sayısal Format Kuralları
+
+YouTube farklı ülkelerde farklı format kullanır:
+
+```
+"₺50,00"     → ondalık virgül   → 50.0  TRY
+"$5.00"      → ondalık nokta    → 5.0   USD
+"€10,00"     → ondalık virgül   → 10.0  EUR
+"¥1,500"     → binlik virgül    → 1500  JPY
+"₩5,000"     → binlik virgül    → 5000  KRW
+"R$1.500,00" → Avrupa format    → 1500.0 BRL
+"$1,500.00"  → İngilizce format → 1500.0 USD
+"CHF 10.00"  → boşluklu        → 10.0  CHF
+"Ft1 000"    → boşluklu binlik  → 1000  HUF
+```
+
+### Parse Kuralı (Öncelik Sırası)
+
+```
+1. Hem , hem . varsa:
+   - Son karakter . ise → İngilizce format → , binlik, . ondalık
+   - Son karakter , ise → Avrupa format   → . binlik, , ondalık
+
+2. Sadece , varsa:
+   - Virgülden sonra tam 2 hane varsa → ondalık (50,00 → 50.0)
+   - Virgülden sonra 3 hane varsa     → binlik  (1,500 → 1500)
+
+3. Sadece . varsa:
+   - Noktadan sonra tam 2 hane varsa → ondalık (5.00 → 5.0)
+   - Noktadan sonra 3 hane varsa     → binlik  (1.500 → 1500)
+
+4. Boşluk ile binlik (Ft1 000, Ft1 500):
+   - Rakamlar arasındaki boşlukları sil
+```
+
+---
+
+## Güncel TL Kur Tablosu (Tüm YouTube Para Birimleri)
+
+Aşağıdaki map `CurrencyConverter.kt` içindeki `RATES` map'ini tamamen
+değiştirmelidir. Kurları ileride API'den dinamik çekebilirsiniz
+(exchangerate-api.com ücretsiz plan günlük 1500 istek verir).
+
+```kotlin
+private val RATES = mapOf(
+    // Ana para birimleri
+    "TRY" to 1.0,
+    "USD" to 34.50,
+    "EUR" to 37.80,
+    "GBP" to 44.20,
+    "JPY" to 0.23,
+    "CNY" to 4.80,
+
+    // Amerika kıtası
+    "CAD" to 25.40,
+    "AUD" to 22.10,
+    "NZD" to 21.20,
+    "MXN" to 1.98,
+    "BRL" to 6.85,
+    "ARS" to 0.038,   // Arjantin — volatil
+    "CLP" to 0.037,
+    "COP" to 0.0083,
+    "PEN" to 9.20,
+    "CRC" to 0.065,   // Kosta Rika
+    "GTQ" to 4.45,    // Guatemala
+
+    // Avrupa
+    "CHF" to 38.90,
+    "SEK" to 3.18,
+    "NOK" to 3.12,
+    "DKK" to 5.05,
+    "PLN" to 8.75,
+    "CZK" to 1.51,
+    "HUF" to 0.096,
+    "RON" to 7.60,
+    "UAH" to 0.83,    // Ukrayna
+    "ILS" to 9.45,    // İsrail
+
+    // Asya-Pasifik
+    "KRW" to 0.026,
+    "INR" to 0.415,
+    "HKD" to 4.43,
+    "TWD" to 1.08,
+    "SGD" to 25.90,
+    "THB" to 0.97,
+    "PHP" to 0.60,
+    "VND" to 0.0014,
+    "MYR" to 7.80,    // Malezya Ringgiti
+    "IDR" to 0.0022,  // Endonezya Rupisi
+
+    // Orta Doğu - Afrika
+    "AED" to 9.39,    // BAE Dirhemi
+    "SAR" to 9.20,    // Suudi Riyali
+    "ZAR" to 1.88,    // Güney Afrika
+
+    // Diğer
+    "RUB" to 0.375,   // Rus Rublesi (YouTube Rusya'da kapalı ama kayıtlarda var)
+    "HRK" to 5.02     // Hırvat Kunası (eski)
+)
+```
+
+---
+
+## Sembol → Para Birimi Eşleştirme Tablosu
+
+**KRİTİK:** Listede uzun semboller kısa sembollerden ÖNCE gelmeli.
+Aksi takdirde "CA$" → "CA" + "$" olarak yanlış parse edilir.
+
+```kotlin
+private val SYMBOL_MAP = listOf(
+    // ÖNCELİKLİ: Çok karakterli semboller (uzundan kısaya sıralı)
+    "CA$"  to "CAD",
+    "A$"   to "AUD",
+    "MX$"  to "MXN",
+    "HK$"  to "HKD",
+    "NZ$"  to "NZD",
+    "NT$"  to "TWD",
+    "S$"   to "SGD",
+    "R$"   to "BRL",
+    "CHF"  to "CHF",
+    "SEK"  to "SEK",
+    "NOK"  to "NOK",
+    "DKK"  to "DKK",
+    "AED"  to "AED",
+    "SAR"  to "SAR",
+    "COP"  to "COP",
+    "ARS"  to "ARS",  // "ARS 500" formatında gelebilir
+    "CLP"  to "CLP",
+    "PEN"  to "PEN",
+    "MYR"  to "MYR",
+    "IDR"  to "IDR",
+    "SGD"  to "SGD",  // "SGD 13.98" formatı için
+
+    // Tek semboller
+    "₺"   to "TRY",
+    "$"   to "USD",   // En son kontrol et — diğer $ önce geldi
+    "€"   to "EUR",
+    "£"   to "GBP",
+    "¥"   to "JPY",
+    "₩"   to "KRW",
+    "₹"   to "INR",
+    "₴"   to "UAH",
+    "₱"   to "PHP",
+    "₫"   to "VND",
+    "฿"   to "THB",
+    "₡"   to "CRC",
+    "₪"   to "ILS",
+    "zł"  to "PLN",
+    "Kč"  to "CZK",
+    "Ft"  to "HUF",
+    "lei" to "RON",
+    "kr"  to "SEK",   // Belirsiz — SEK varsayılan
+    "R"   to "ZAR",   // Sadece R — en son kontrol et
+    "Q"   to "GTQ"
+)
+```
+
+---
+
+## Eksiksiz `fromAmountText()` Fonksiyonu
+
+```kotlin
+fun fromAmountText(raw: String): Double {
+    if (raw.isBlank()) return 0.0
+    return try {
+        val currency = detectCurrency(raw)
+        val amount   = parseAmount(raw)
+        val rate     = RATES[currency] ?: run {
+            // Bilinmeyen para birimi — fallback: raw string'den USD varsay
+            RATES["USD"] ?: 1.0
+        }
+        amount * rate
+    } catch (_: Exception) { 0.0 }
+}
+
+private fun detectCurrency(text: String): String {
+    // Önce 3 harfli explicit kod ara (örn. "SGD 13.98", "ARS 500")
+    val threeLetterMatch = Regex("[A-Z]{3}").find(text)?.value
+    if (threeLetterMatch != null && RATES.containsKey(threeLetterMatch)) {
+        return threeLetterMatch
+    }
+
+    // Sembol eşleştir (uzun semboller önce — SYMBOL_MAP sıralanmış)
+    for ((symbol, code) in SYMBOL_MAP) {
+        if (text.contains(symbol)) return code
+    }
+
+    return "TRY"  // Varsayılan
+}
+
+private fun parseAmount(text: String): Double {
+    // Sadece rakam, nokta, virgül ve boşluk bırak
+    var digits = text.replace(Regex("[^0-9., ]"), "").trim()
+
+    // Boşlukla ayrılmış binlik (örn. "1 500" veya "Ft1 000")
+    if (digits.contains(' ')) {
+        digits = digits.replace(" ", "")
+    }
+
+    if (digits.isEmpty()) return 0.0
+
+    return when {
+        // Hem nokta hem virgül var
+        digits.contains(',') && digits.contains('.') -> {
+            val lastDot   = digits.lastIndexOf('.')
+            val lastComma = digits.lastIndexOf(',')
+            if (lastDot > lastComma) {
+                // 1,234.56 — İngilizce format
+                digits.replace(",", "").toDoubleOrNull() ?: 0.0
+            } else {
+                // 1.234,56 — Avrupa/Türkiye format
+                digits.replace(".", "").replace(",", ".").toDoubleOrNull() ?: 0.0
+            }
+        }
+
+        // Sadece virgül
+        digits.contains(',') && !digits.contains('.') -> {
+            val parts = digits.split(",")
+            when {
+                parts.size == 2 && parts[1].length == 3 ->
+                    // "1,500" → binlik
+                    digits.replace(",", "").toDoubleOrNull() ?: 0.0
+                parts.size == 2 && parts[1].length <= 2 ->
+                    // "50,00" veya "5,5" → ondalık
+                    digits.replace(",", ".").toDoubleOrNull() ?: 0.0
+                else ->
+                    digits.replace(",", "").toDoubleOrNull() ?: 0.0
+            }
+        }
+
+        // Sadece nokta
+        digits.contains('.') && !digits.contains(',') -> {
+            val parts = digits.split(".")
+            when {
+                parts.size == 2 && parts[1].length == 3 ->
+                    // "1.500" → binlik (Avrupa)
+                    digits.replace(".", "").toDoubleOrNull() ?: 0.0
+                else ->
+                    // "5.00" → ondalık
+                    digits.toDoubleOrNull() ?: 0.0
+            }
+        }
+
+        // Sadece rakam
+        else -> digits.toDoubleOrNull() ?: 0.0
+    }
+}
+```
+
+---
+
+## Dinamik Kur Güncelleme (Opsiyonel — Önerilen)
+
+Sabit kurlar yerine günlük API çekimi için `exchangerate-api.com` kullanılabilir.
+Ücretsiz plan: günde 1500 istek, hiçbir şey gerektirmez.
+
+```kotlin
+// Uygulama başlarken veya günde 1 kez çağır
+suspend fun refreshRates() {
+    // https://open.er-api.com/v6/latest/TRY — tamamen ücretsiz, key gerektirmez
+    val url = "https://open.er-api.com/v6/latest/TRY"
+    // Response: { "rates": { "USD": 0.029, "EUR": 0.026, ... } }
+    // Her rate TRY bazında: 1 TRY = X birim
+    // Bizim ihtiyacımız: 1 USD = kaç TRY → 1 / rates["USD"]
+}
+```
+
+---
+
+## Test Senaryoları
+
+Implementasyon sonrası bu değerlerin doğru çıkması gerekir:
+
+```
+"₺50,00"      → 50.0    TRY → ₺50.00
+"$5.00"       → ~172.50 TRY (34.50 * 5)
+"€10,00"      → ~378.00 TRY (37.80 * 10)
+"CA$20.00"    → ~508.00 TRY (25.40 * 20)
+"A$15.00"     → ~331.50 TRY (22.10 * 15)
+"¥1,500"      → ~345.00 TRY (0.23 * 1500)
+"₩5,000"      → ~130.00 TRY (0.026 * 5000)
+"R$25,00"     → ~171.25 TRY (6.85 * 25)
+"CHF 10.00"   → ~389.00 TRY (38.90 * 10)
+"SGD 13.98"   → ~362.09 TRY (25.90 * 13.98)
+"ARS 500"     → ~19.00  TRY (0.038 * 500)
+"zł20,00"     → ~175.00 TRY (8.75 * 20)
+"฿150"        → ~145.50 TRY (0.97 * 150)
+```
+
+---
+
+## Uygulama Notları
+
+1. **`SYMBOL_MAP` listesi sıralıdır** — asla Map kullanma, List<Pair> olmalı
+2. **`$` en son kontrol edilmeli** — CA$, A$, MX$, HK$ önce gelmeli
+3. **`R` en son kontrol edilmeli** — R$, kr önce gelmelidir
+4. **3 harfli kod önce aranır** — "SGD 13.98" ve "ARS 500" bu sayede çalışır
+5. **Bilinmeyen para birimi** → USD varsay, 0 değil
+6. **Kurlar yaklaşıktır** — production'da `open.er-api.com` ile günlük güncelle
+
+---
+
+## Değiştirilecek Dosya
+
+`CurrencyConverter.kt` — sadece `RATES` map'i ve `SYMBOL_MAP` listesini
+yukarıdaki verilerle değiştir, `fromAmountText()` fonksiyonunu da güncelle.
+Diğer dosyalarda değişiklik gerekmez.
+
+MD dosyası hazır. İçeriği özetleyeyim:
+
+---
+
+## Dosyada Ne Var
+
+**Tüm YouTube para birimleri** — 40+ ülke, sembol çakışmaları çözülmüş:
+- `CA$` → CAD, `A$` → AUD, `MX$` → MXN → hepsi `$`'dan önce kontrol edilir
+- `SGD 13.98`, `ARS 500`, `CHF 10.00` gibi boşluklu ve metin formatlar
+- `¥1,500`, `₩5,000` gibi binlik virgüllü Asya formatları
+- `R$25,00` Brezilya ve `R50` Güney Afrika ayrımı
+
+**Eksiksiz parse kuralları** — her format senaryosu için:
+```
+"1,234.56" → 1234.56  (İngilizce)
+"1.234,56" → 1234.56  (Avrupa/Türkiye)
+"50,00"    → 50.0     (ondalık virgül)
+"1,500"    → 1500.0   (binlik virgül)
+```
+
+**Opsiyonel ücretsiz kur API** — `open.er-api.com` key gerektirmez, günlük güncelleme.
+
+**Test senaryoları** — yapay zeka doğrulama için beklenen sonuçlar hazır.

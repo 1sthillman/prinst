@@ -1,0 +1,823 @@
+package com.mxw01.printpro.printer
+
+import android.app.*
+import android.content.Context
+import android.content.Intent
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.*
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.*
+import com.google.android.gms.tasks.Tasks
+import kotlinx.coroutines.*
+
+/**
+ * GÜÇLÜ ARKA PLAN SERVİSİ
+ * 
+ * Özellikler:
+ * - Native Firebase Firestore dinleyici
+ * - Uygulama kapalıyken bile çalışır
+ * - Bluetooth bağlantısını korur
+ * - Otomatik yazdırma
+ * - Bildirim sesi
+ * - WakeLock ile CPU uyanık
+ * - START_STICKY ile otomatik yeniden başlatma
+ */
+class PowerfulBackgroundService : Service() {
+
+    companion object {
+        private const val TAG = "PowerfulBgService"
+        private const val CHANNEL_ID = "powerful_print_channel"
+        private const val CHANNEL_ID_SUCCESS = "print_success_channel"
+        private const val CHANNEL_ID_ERROR = "print_error_channel"
+        private const val NOTIFICATION_ID = 3001
+        
+        const val ACTION_START = "com.mxw01.printpro.POWERFUL_START"
+        const val ACTION_STOP = "com.mxw01.printpro.POWERFUL_STOP"
+        
+        const val PREF_NAME = "powerful_service_prefs"
+        const val KEY_ENABLED = "service_enabled"
+        const val KEY_AUTO_PRINT = "auto_print_enabled"
+    }
+    
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: android.net.wifi.WifiManager.WifiLock? = null
+    private var firestore: FirebaseFirestore? = null
+    private var firestoreListener: ListenerRegistration? = null
+    private val serviceScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+    
+    private var isPrinting = false
+    private val printQueue = mutableListOf<String>()
+    
+    // ✅ NATIVE PRINT ENGINE
+    private val printEngine = NativePrintEngine()
+
+    override fun onCreate() {
+        super.onCreate()
+        Log.d(TAG, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        Log.d(TAG, "🚀 GÜÇLÜ ARKA PLAN SERVİSİ OLUŞTURULUYOR")
+        Log.d(TAG, "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+        
+        createNotificationChannels() // Çoğul - 3 kanal
+        acquireWakeLock()
+        
+        // Print engine'i başlat
+        printEngine.initialize()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_START -> {
+                Log.d(TAG, "✅ Servis başlatılıyor...")
+                startForeground(NOTIFICATION_ID, buildNotification("Başlatılıyor..."))
+                
+                // ✅ PİL OPTİMİZASYONUNU DEVRE DIŞI BIRAK (OTOMATIK)
+                requestBatteryOptimizationExemption()
+                
+                // ✅ OVERLAY İZNİ KONTROL ET
+                checkOverlayPermission()
+                
+                // Bluetooth izinlerini kontrol et
+                checkBluetoothPermissions()
+                
+                // Firebase'i başlat
+                initializeFirebase()
+                
+                // Ayarları kaydet
+                getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_ENABLED, true)
+                    .apply()
+                
+                updateNotification("🔥 Aktif - Bağışlar dinleniyor")
+            }
+            ACTION_STOP -> {
+                Log.d(TAG, "⏹️ Servis durduruluyor...")
+                stopService()
+            }
+        }
+        
+        // START_STICKY: Sistem öldürürse yeniden başlat
+        return START_STICKY
+    }
+    
+    /**
+     * Bluetooth izinlerini kontrol et
+     */
+    private fun checkBluetoothPermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val hasConnect = checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == 
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            
+            if (!hasConnect) {
+                Log.w(TAG, "⚠️ BLUETOOTH_CONNECT izni yok - paired devices taranamayabilir")
+            } else {
+                Log.d(TAG, "✅ BLUETOOTH_CONNECT izni var")
+            }
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onDestroy() {
+        Log.d(TAG, "💀 Servis yok ediliyor")
+        stopService()
+        super.onDestroy()
+    }
+    
+    /**
+     * Firebase'i başlat ve Firestore dinleyiciyi kur
+     */
+    private fun initializeFirebase() {
+        try {
+            // Firebase App'i başlat (eğer başlatılmamışsa)
+            if (FirebaseApp.getApps(this).isEmpty()) {
+                Log.w(TAG, "⚠️ Firebase başlatılmamış - google-services.json kontrol ediliyor...")
+                try {
+                    FirebaseApp.initializeApp(this)
+                    Log.d(TAG, "✅ Firebase manuel olarak başlatıldı")
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ Firebase başlatma hatası: ${e.message}")
+                    updateNotification("❌ Firebase yapılandırması eksik")
+                    return
+                }
+            }
+            
+            Log.d(TAG, "🔥 Firebase başlatılıyor...")
+            
+            // Anonymous auth
+            val auth = FirebaseAuth.getInstance()
+            if (auth.currentUser == null) {
+                auth.signInAnonymously().addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        Log.d(TAG, "✅ Anonymous auth başarılı")
+                        setupFirestoreListener()
+                    } else {
+                        Log.e(TAG, "❌ Anonymous auth hatası: ${task.exception?.message}")
+                        updateNotification("❌ Auth hatası - Firebase Console'da Anonymous Auth açık mı?")
+                    }
+                }
+            } else {
+                Log.d(TAG, "✅ Kullanıcı zaten giriş yapmış")
+                setupFirestoreListener()
+            }
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Firebase başlatma hatası: ${e.message}", e)
+            updateNotification("❌ Firebase hatası")
+        }
+    }
+    
+    /**
+     * Firestore dinleyiciyi kur
+     */
+    private fun setupFirestoreListener() {
+        try {
+            firestore = FirebaseFirestore.getInstance()
+            
+            Log.d(TAG, "👂 Firestore dinleyici kuruluyor...")
+            
+            // Donations collection'ı dinle
+            firestoreListener = firestore!!
+                .collection("donations")
+                .whereEqualTo("status", "pending")
+                .addSnapshotListener { snapshots, error ->
+                    if (error != null) {
+                        Log.e(TAG, "❌ Firestore dinleme hatası: ${error.message}", error)
+                        updateNotification("❌ Firestore hatası")
+                        return@addSnapshotListener
+                    }
+                    
+                    if (snapshots == null || snapshots.isEmpty) {
+                        Log.d(TAG, "📭 Bekleyen bağış yok")
+                        return@addSnapshotListener
+                    }
+                    
+                    Log.d(TAG, "📬 ${snapshots.size()} bekleyen bağış bulundu")
+                    
+                    // Yeni bağışları kuyruğa ekle
+                    for (doc in snapshots.documents) {
+                        val donationId = doc.id
+                        if (!printQueue.contains(donationId)) {
+                            printQueue.add(donationId)
+                            Log.d(TAG, "➕ Kuyruğa eklendi: $donationId")
+                            
+                            // Bildirim sesi çal
+                            playNotificationSound()
+                            
+                            // Bildirim göster
+                            showDonationNotification(
+                                doc.getString("donorName") ?: "Anonim",
+                                doc.getDouble("amount") ?: 0.0
+                            )
+                        }
+                    }
+                    
+                    updateNotification("📋 Kuyruk: ${printQueue.size} bağış")
+                    
+                    // Otomatik yazdırma açıksa işle
+                    if (isAutoPrintEnabled()) {
+                        processPrintQueue()
+                    }
+                }
+            
+            Log.d(TAG, "✅ Firestore dinleyici kuruldu")
+            updateNotification("✅ Dinleniyor")
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Firestore dinleyici kurma hatası: ${e.message}", e)
+            updateNotification("❌ Dinleyici hatası")
+        }
+    }
+    
+    /**
+     * Yazdırma kuyruğunu işle
+     */
+    private fun processPrintQueue() {
+        if (isPrinting || printQueue.isEmpty()) return
+        
+        serviceScope.launch {
+            isPrinting = true
+            
+            while (printQueue.isNotEmpty()) {
+                val donationId = printQueue.removeAt(0)
+                var donationDoc: com.google.firebase.firestore.DocumentSnapshot? = null
+                
+                try {
+                    Log.d(TAG, "🖨️ Yazdırılıyor: $donationId")
+                    updateNotification("🖨️ Yazdırılıyor...")
+                    
+                    // Firestore'dan bağış bilgilerini al
+                    val donationTask = firestore?.collection("donations")?.document(donationId)?.get()
+                    donationDoc = donationTask?.let { Tasks.await(it) }
+                    
+                    if (donationDoc == null || !donationDoc.exists()) {
+                        Log.e(TAG, "❌ Bağış bulunamadı: $donationId")
+                        continue
+                    }
+                    
+                    // ✅ DOĞRU MANTIK: editedImageBase64 > bannerText
+                    val editedImageBase64: String? = donationDoc.getString("editedImageBase64")
+                    val bannerText: String? = donationDoc.getString("bannerText")
+                    
+                    // İçerik kontrolü
+                    if (editedImageBase64 == null && (bannerText == null || bannerText.isEmpty())) {
+                        Log.e(TAG, "❌ Yazdırılacak içerik yok (editedImageBase64 ve bannerText boş)")
+                        firestore?.collection("donations")?.document(donationId)
+                            ?.update(mapOf(
+                                "status" to "error",
+                                "errorMessage" to "Yazdırılacak içerik yok"
+                            ))
+                        continue
+                    }
+                    
+                    // ✅ NATIVE BLUETOOTH YAZDIRMA - ARKAPLAN SERVİSİ KENDİ YAZDIRIR
+                    Log.d(TAG, "🖨️ Native yazdırma başlıyor: $donationId")
+                    
+                    // Yazıcıya bağlan
+                    val printerAddress = getLastConnectedDevice()
+                    if (printerAddress == null) {
+                        Log.e(TAG, "❌ Yazıcı adresi bulunamadı")
+                        firestore?.collection("donations")?.document(donationId)
+                            ?.update(mapOf(
+                                "status" to "error",
+                                "errorMessage" to "Yazıcı adresi bulunamadı"
+                            ))
+                        continue
+                    }
+                    
+                    Log.d(TAG, "🔌 Yazıcıya bağlanılıyor: $printerAddress")
+                    val connected = printEngine.connect(printerAddress)
+                    
+                    if (!connected) {
+                        Log.e(TAG, "❌ Yazıcıya bağlanılamadı")
+                        firestore?.collection("donations")?.document(donationId)
+                            ?.update(mapOf(
+                                "status" to "error",
+                                "errorMessage" to "Yazıcıya bağlanılamadı"
+                            ))
+                        continue
+                    }
+                    
+                    Log.d(TAG, "✅ Yazıcıya bağlandı")
+                    
+                    // ST ayarlarını al
+                    val stSettings = getSTSettings()
+                    
+                    // Yazdır
+                    var printSuccess = false
+                    
+                    if (editedImageBase64 != null) {
+                        // Görsel yazdır
+                        Log.d(TAG, "🖼️ Görsel yazdırılıyor...")
+                        printSuccess = printEngine.printImage(
+                            base64Image = editedImageBase64,
+                            intensity = stSettings.density,
+                            rowDelayMs = stSettings.rowDelayMs
+                        )
+                    } else if (bannerText != null && bannerText.isNotEmpty()) {
+                        // Pankart yazdır
+                        Log.d(TAG, "📢 Pankart yazdırılıyor: $bannerText")
+                        printSuccess = printEngine.printText(bannerText)
+                    }
+                    
+                    if (printSuccess) {
+                        // Başarılı
+                        Log.d(TAG, "✅ Yazdırma tamamlandı: $donationId")
+                        
+                        firestore?.collection("donations")?.document(donationId)
+                            ?.update(mapOf(
+                                "status" to "completed",
+                                "printedAt" to com.google.firebase.Timestamp.now()
+                            ))
+                        
+                        // BAŞARI BİLDİRİMİ
+                        val donorName = donationDoc.getString("donorName") ?: "Anonim"
+                        val amount = donationDoc.getDouble("amount") ?: 0.0
+                        showSuccessNotification(donorName, amount)
+                        
+                    } else {
+                        // Hata
+                        Log.e(TAG, "❌ Yazdırma başarısız: $donationId")
+                        
+                        firestore?.collection("donations")?.document(donationId)
+                            ?.update(mapOf(
+                                "status" to "error",
+                                "errorMessage" to "Yazdırma başarısız"
+                            ))
+                        
+                        // HATA BİLDİRİMİ
+                        val donorName = donationDoc.getString("donorName") ?: "Anonim"
+                        showErrorNotification(donorName, "Yazdırma başarısız")
+                    }
+                    
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ İşlem hatası: ${e.message}", e)
+                    
+                    // Hata durumunda status'u güncelle
+                    firestore?.collection("donations")?.document(donationId)
+                        ?.update(mapOf(
+                            "status" to "error",
+                            "errorMessage" to e.message
+                        ))
+                    
+                    // HATA BİLDİRİMİ
+                    try {
+                        val donorName = donationDoc?.getString("donorName") ?: "Anonim"
+                        showErrorNotification(donorName, e.message ?: "Bilinmeyen hata")
+                    } catch (notifError: Exception) {
+                        Log.e(TAG, "❌ Hata bildirimi gösterilemedi: ${notifError.message}")
+                        // Fallback: Genel hata bildirimi
+                        showErrorNotification("Bağış", e.message ?: "Bilinmeyen hata")
+                    }
+                }
+                
+                // Bir sonraki için bekle
+                delay(3000)
+            }
+            
+            isPrinting = false
+            updateNotification("✅ Kuyruk boş")
+        }
+    }
+    
+    /**
+     * Son bağlanan cihazın adresini al - SABİT ADRES + KAYITLI ADRES
+     */
+    private fun getLastConnectedDevice(): String? {
+        // ✅ SABİT YAZICI ADRESİ - Tek yazıcı kullanıldığı için
+        val HARDCODED_PRINTER_ADDRESS = "48:0F:57:3E:60:77"
+        
+        // Önce Capacitor Preferences'tan oku (React tarafından kaydedilmiş)
+        val capacitorPrefs = getSharedPreferences("CapacitorStorage", Context.MODE_PRIVATE)
+        val capacitorAddress = capacitorPrefs.getString("last_device_address", null)
+        
+        if (capacitorAddress != null) {
+            Log.d(TAG, "✅ Kayıtlı cihaz adresi bulundu: $capacitorAddress")
+            return capacitorAddress
+        }
+        
+        // Kayıtlı adres yoksa sabit adresi kullan
+        Log.d(TAG, "⚠️ Kayıtlı adres yok, sabit adres kullanılıyor: $HARDCODED_PRINTER_ADDRESS")
+        return HARDCODED_PRINTER_ADDRESS
+    }
+    
+    /**
+     * ST ayarlarını al
+     */
+    private fun getSTSettings(): STSettings {
+        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
+        val stSettingsJson = prefs.getString("stSettings", null)
+        
+        return if (stSettingsJson != null) {
+            try {
+                // JSON'dan parse et
+                val json = org.json.JSONObject(stSettingsJson)
+                val imagePrintSettings = json.getJSONObject("imagePrintSettings")
+                
+                STSettings(
+                    rowDelayMs = imagePrintSettings.optInt("rowDelayMs", 0),
+                    density = imagePrintSettings.optInt("density", 70),
+                    threshold = imagePrintSettings.optInt("threshold", 128),
+                    ditherAlgorithm = imagePrintSettings.optString("ditherAlgorithm", "floyd-steinberg")
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "ST ayarları parse hatası: ${e.message}")
+                STSettings() // Default
+            }
+        } else {
+            STSettings() // Default
+        }
+    }
+    
+    /**
+     * ST ayarları data class
+     */
+    data class STSettings(
+        val rowDelayMs: Int = 0,
+        val density: Int = 70,
+        val threshold: Int = 128,
+        val ditherAlgorithm: String = "floyd-steinberg"
+    )
+    
+    /**
+     * Bildirim sesi çal
+     */
+    private fun playNotificationSound() {
+        try {
+            val notification: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val ringtone = RingtoneManager.getRingtone(applicationContext, notification)
+            ringtone.play()
+            Log.d(TAG, "🔔 Bildirim sesi çalındı")
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Ses çalma hatası: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * Yeni bağış bildirimi göster
+     */
+    private fun showDonationNotification(donorName: String, amount: Double) {
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        
+        // Bildirim sesi için URI
+        val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("💰 Yeni Bağış!")
+            .setContentText("$donorName - ${amount} ₺")
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setSound(soundUri) // Bildirim sesi ekle
+            .setVibrate(longArrayOf(0, 500, 200, 500)) // Titreşim ekle
+            .setDefaults(NotificationCompat.DEFAULT_ALL) // Tüm default davranışlar
+            .build()
+        
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
+    }
+    
+    /**
+     * Başarılı yazdırma bildirimi göster
+     * Başarı sesi ile (notification sound)
+     */
+    private fun showSuccessNotification(donorName: String, amount: Double) {
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID_SUCCESS)
+            .setContentTitle("✅ Yazdırma Başarılı")
+            .setContentText("$donorName - ${amount} ₺ yazdırıldı")
+            .setSmallIcon(android.R.drawable.stat_sys_upload_done)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+        
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
+        Log.d(TAG, "✅ Başarı bildirimi gösterildi")
+    }
+    
+    /**
+     * Hata bildirimi göster
+     * Alarm sesi ile (uyarı)
+     */
+    private fun showErrorNotification(donorName: String, errorMessage: String) {
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID_ERROR)
+            .setContentTitle("❌ Yazdırma Hatası")
+            .setContentText("$donorName - $errorMessage")
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setStyle(NotificationCompat.BigTextStyle()
+                .bigText("$donorName - $errorMessage"))
+            .build()
+        
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
+        Log.e(TAG, "❌ Hata bildirimi gösterildi")
+    }
+    
+    /**
+     * WakeLock al - CPU'yu uyanık tut
+     * PARTIAL_WAKE_LOCK: Ekran kapalıyken bile CPU çalışır
+     * HIGH_PERFORMANCE: CPU tam güçte çalışır (throttle yok)
+     * ✅ SCREEN_DIM_WAKE_LOCK: Ekranı loş açık tutar (throttle'ı tamamen önler)
+     */
+    private fun acquireWakeLock() {
+        try {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+            
+            // ✅ MAXIMUM GÜÇLÜ WAKELOCK
+            // PARTIAL_WAKE_LOCK + SCREEN_DIM_WAKE_LOCK + ON_AFTER_RELEASE
+            // Bu kombinasyon Android'in throttle'ını TAMAMEN önler
+            @Suppress("DEPRECATION")
+            val wakeLockFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Android 12+: PARTIAL + ON_AFTER_RELEASE
+                PowerManager.PARTIAL_WAKE_LOCK or 
+                PowerManager.ON_AFTER_RELEASE or
+                PowerManager.ACQUIRE_CAUSES_WAKEUP
+            } else {
+                // Android 11-: PARTIAL + SCREEN_DIM (deprecated ama çok güçlü)
+                PowerManager.PARTIAL_WAKE_LOCK or 
+                PowerManager.SCREEN_DIM_WAKE_LOCK or
+                PowerManager.ACQUIRE_CAUSES_WAKEUP
+            }
+            
+            wakeLock = powerManager.newWakeLock(
+                wakeLockFlags,
+                "PowerfulService::MaxPowerWakeLock"
+            ).apply {
+                // Timeout OLMADAN acquire - süresiz
+                // setReferenceCounted(false) - Birden fazla acquire/release'e izin ver
+                setReferenceCounted(false)
+                acquire()
+                Log.d(TAG, "✅ MAXIMUM POWER WakeLock alındı (süresiz)")
+                Log.d(TAG, "   → CPU + EKRAN kilitleme ekranında bile FULL POWER")
+                Log.d(TAG, "   → Android throttle TAMAMEN devre dışı")
+            }
+            
+            // ✅ WiFi Lock da ekle (Bluetooth stabilitesi için)
+            acquireWifiLock()
+            
+            // Pil optimizasyonunu kontrol et
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                val isIgnoringBatteryOptimizations = pm.isIgnoringBatteryOptimizations(packageName)
+                
+                if (!isIgnoringBatteryOptimizations) {
+                    Log.w(TAG, "⚠️ Pil optimizasyonu AÇIK - Servis arka planda öldürülebilir!")
+                    Log.w(TAG, "   → Ayarlar > Uygulamalar > PrintPro > Pil > Sınırsız")
+                } else {
+                    Log.d(TAG, "✅ Pil optimizasyonu KAPALI - Servis korunuyor")
+                }
+            }
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ WakeLock hatası: ${e.message}", e)
+        }
+    }
+    
+    /**
+     * ✅ WiFi Lock ekle - Bluetooth stabilitesi için
+     */
+    private fun acquireWifiLock() {
+        try {
+            val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+            
+            if (wifiLock == null) {
+                wifiLock = wifiManager.createWifiLock(
+                    android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+                    "PowerfulService::WifiLock"
+                )
+            }
+            
+            if (wifiLock?.isHeld == false) {
+                wifiLock?.acquire()
+                Log.d(TAG, "✅ WiFi Lock alındı - Bluetooth stabilitesi artırıldı")
+            }
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ WiFi Lock hatası: ${e.message}", e)
+        }
+    }
+    
+    private fun releaseWifiLock() {
+        try {
+            if (wifiLock?.isHeld == true) {
+                wifiLock?.release()
+                Log.d(TAG, "✅ WiFi Lock serbest bırakıldı")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ WiFi Lock release hatası: ${e.message}", e)
+        }
+    }
+    
+    private fun releaseWakeLock() {
+        try {
+            wakeLock?.let {
+                if (it.isHeld) {
+                    it.release()
+                    Log.d(TAG, "✅ WakeLock serbest bırakıldı")
+                }
+            }
+            
+            // WiFi Lock'u da serbest bırak
+            releaseWifiLock()
+            
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ WakeLock release hatası: ${e.message}", e)
+        }
+    }
+    
+    
+    /**
+     * ✅ PİL OPTİMİZASYONUNU DEVRE DIŞI BIRAK (OTOMATIK)
+     * Kullanıcıdan izin iste
+     */
+    private fun requestBatteryOptimizationExemption() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            val packageName = packageName
+            
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                Log.w(TAG, "⚠️ Pil optimizasyonu AÇIK - Kullanıcıdan izin isteniyor...")
+                
+                try {
+                    val intent = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                        data = android.net.Uri.parse("package:$packageName")
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    }
+                    startActivity(intent)
+                    Log.d(TAG, "✅ Pil optimizasyonu izin ekranı açıldı")
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ Pil optimizasyonu izin hatası: ${e.message}")
+                    
+                    // Fallback: Ayarlar sayfasını aç
+                    try {
+                        val intent = Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                        }
+                        startActivity(intent)
+                        Log.d(TAG, "✅ Pil optimizasyonu ayarlar sayfası açıldı")
+                    } catch (e2: Exception) {
+                        Log.e(TAG, "❌ Ayarlar sayfası açma hatası: ${e2.message}")
+                    }
+                }
+            } else {
+                Log.d(TAG, "✅ Pil optimizasyonu ZATEN KAPALI")
+            }
+        }
+    }
+    
+    /**
+     * ✅ OVERLAY İZNİ KONTROL ET
+     * Diğer uygulamaların üzerinde gösterme izni
+     */
+    private fun checkOverlayPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (!android.provider.Settings.canDrawOverlays(this)) {
+                Log.w(TAG, "⚠️ Overlay izni YOK - Kullanıcıdan izin isteniyor...")
+                
+                try {
+                    val intent = Intent(
+                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:$packageName")
+                    ).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    }
+                    startActivity(intent)
+                    Log.d(TAG, "✅ Overlay izin ekranı açıldı")
+                } catch (e: Exception) {
+                    Log.e(TAG, "❌ Overlay izin hatası: ${e.message}")
+                }
+            } else {
+                Log.d(TAG, "✅ Overlay izni VAR")
+            }
+        }
+    }
+    
+    private fun stopService() {
+        // Print engine'i kapat
+        printEngine.disconnect()
+        
+        // Dinleyiciyi durdur
+        firestoreListener?.remove()
+        firestoreListener = null
+        
+        // Coroutine'leri iptal et
+        serviceScope.cancel()
+        
+        // WakeLock'u serbest bırak
+        releaseWakeLock()
+        
+        // Ayarları temizle
+        getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean(KEY_ENABLED, false)
+            .apply()
+        
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+    
+    private fun isAutoPrintEnabled(): Boolean {
+        return getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_AUTO_PRINT, true)
+    }
+    
+    /**
+     * 3 farklı bildirim kanalı oluştur
+     * 1. Ana servis kanalı (sessiz)
+     * 2. Başarılı yazdırma kanalı (başarı sesi)
+     * 3. Hata kanalı (uyarı sesi)
+     */
+    private fun createNotificationChannels() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val notificationManager = getSystemService(NotificationManager::class.java)
+            
+            // 1. Ana servis kanalı (sessiz, sürekli gösterilir)
+            val serviceChannel = NotificationChannel(
+                CHANNEL_ID,
+                "Arka Plan Servisi",
+                NotificationManager.IMPORTANCE_LOW // Sessiz
+            ).apply {
+                description = "Arka planda Firebase dinleme servisi"
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                setSound(null, null) // Sessiz
+            }
+            
+            // 2. Başarılı yazdırma kanalı (başarı sesi)
+            val successChannel = NotificationChannel(
+                CHANNEL_ID_SUCCESS,
+                "Yazdırma Başarılı",
+                NotificationManager.IMPORTANCE_HIGH // Yüksek öncelik
+            ).apply {
+                description = "Başarılı yazdırma bildirimleri"
+                setShowBadge(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 300, 100, 300) // Çift titreşim
+                // Başarı sesi (default notification)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
+                    null
+                )
+            }
+            
+            // 3. Hata kanalı (uyarı sesi)
+            val errorChannel = NotificationChannel(
+                CHANNEL_ID_ERROR,
+                "Yazdırma Hatası",
+                NotificationManager.IMPORTANCE_HIGH // Yüksek öncelik
+            ).apply {
+                description = "Yazdırma hata bildirimleri"
+                setShowBadge(true)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 500, 200, 500, 200, 500) // Üçlü titreşim
+                // Hata sesi (alarm)
+                setSound(
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                    null
+                )
+            }
+            
+            notificationManager.createNotificationChannel(serviceChannel)
+            notificationManager.createNotificationChannel(successChannel)
+            notificationManager.createNotificationChannel(errorChannel)
+            
+            Log.d(TAG, "✅ 3 bildirim kanalı oluşturuldu")
+        }
+    }
+    
+    private fun buildNotification(text: String): Notification {
+        val openAppIntent = packageManager
+            .getLaunchIntentForPackage(packageName)
+            ?.let { PendingIntent.getActivity(this, 0, it, PendingIntent.FLAG_IMMUTABLE) }
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("🔥 Güçlü Arka Plan Servisi")
+            .setContentText(text)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setContentIntent(openAppIntent)
+            .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .build()
+    }
+    
+    private fun updateNotification(text: String) {
+        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        notificationManager.notify(NOTIFICATION_ID, buildNotification(text))
+    }
+}

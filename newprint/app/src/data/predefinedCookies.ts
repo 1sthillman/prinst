@@ -1,0 +1,51 @@
+// Önceden tanımlı hesap cookie'leri
+export const PREDEFINED_COOKIES = [
+  {
+    id: 'account1',
+    name: 'Hesap 1',
+    cookie: 'APISID=EBB0i1mbWyYPBctP/A7uJfcz0XU-0OgBS8; SAPISID=AH3vQA6T_jgQMuDZ/AgWvWeM2Al8NrlplJ; __Secure-1PAPISID=AH3vQA6T_jgQMuDZ/AgWvWeM2Al8NrlplJ; __Secure-3PAPISID=AH3vQA6T_jgQMuDZ/AgWvWeM2Al8NrlplJ; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul; SID=g.a0007wiaOS_9QJD5z1R9Zg8prSbzsf9B4cYX3NKm3fUkCLMcPqMm7pk45Pq4AAjIsIck1y1sYwACgYKAe8SARISFQHGX2MiPjFYjR_cRErqTx_N6kWQ6RoVAUF8yKp6JilbAkz4DzvVABLrpuWs0076; SIDCC=AKEyXzVB7yR9bnnaO8q4dBU8LWlI85oYObkt1yMm2qImHRUcQm9HAuYeJPYA6H8VFiFIp4VY',
+    color: '#ef4444'
+  },
+  {
+    id: 'account2',
+    name: 'Hesap 2',
+    cookie: 'PREF=tz=Europe.Istanbul&f4=4000000&f6=40000000&f7=100; APISID=SpenlMr87J0KwXgM/AQB19Sv_muddw8QnB; SAPISID=JRQ5EjqIGHHQyoQX/AF2vs5dYHHbU3CSM4; __Secure-1PAPISID=JRQ5EjqIGHHQyoQX/AF2vs5dYHHbU3CSM4; __Secure-3PAPISID=JRQ5EjqIGHHQyoQX/AF2vs5dYHHbU3CSM4; SID=g.a0006wh3O3KGf_bb-NmzYEw4gCK6QPxPbAJORtndB5VEeDwIfYpXBEojHJ_lFyYOy4h9N4uqPwACgYKAV8SARQSFQHGX2MiAQaKEn1dWwj5njzcEFm8EBoVAUF8yKoBEc558KPJOlIKWneFlK0P0076; SIDCC=AKEyXzWD9axyA47j8E_mjS0LGdghDoh_WIVUGPPysgAyxF8Lk3QBFVtiJf28hi9gq9jTIWsq',
+    color: '#f97316'
+  },
+  {
+    id: 'account3',
+    name: 'Hesap 3',
+    cookie: 'APISID=4skr9mTo945M0-EE/ATS-kiZIoxvIFclkq; SAPISID=ecXQ32BHgrAlzKYP/AXh4F9D5ssE1wjL4Z; __Secure-1PAPISID=ecXQ32BHgrAlzKYP/AXh4F9D5ssE1wjL4Z; __Secure-3PAPISID=ecXQ32BHgrAlzKYP/AXh4F9D5ssE1wjL4Z; SID=g.a0007wiDcBBoYZUCyJItEKhGUlxlpDZFzVpqu9As_brI6vyT_8zUx4EEDjMNvmZJXLzzVVVVrQACgYKAcwSARQSFQHGX2Mi1Il98QxYm8EHFeQFgGnNGRoVAUF8yKorh1y_pUrEEqaW3FeYUXFO0076; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul; SIDCC=AKEyXzU2SVXcVQ69vyKcUyVZk2BGhMpX_UUsrGIlxtKGrHJCByX8uxqkAGxcB86DVrfc0XEdpw',
+    color: '#eab308'
+  },
+  {
+    id: 'account4',
+    name: 'Hesap 4',
+    cookie: 'APISID=SnYvKASpGGSPk8Jm/AKli0t48QDlU1CLAF; SAPISID=Dq5DsiJLY_o4iUfD/Ain5AQi0RY8kMLe2j; __Secure-1PAPISID=Dq5DsiJLY_o4iUfD/Ain5AQi0RY8kMLe2j; __Secure-3PAPISID=Dq5DsiJLY_o4iUfD/Ain5AQi0RY8kMLe2j; SID=g.a0007wjwji0JCcCtu1GfB7tlYNKrho9aCMKc_fm1K8b08VXg-CNMUNpoetFrYwmTQgLn10dxCwACgYKAZASARMSFQHGX2MiD_ioqw2WiRkaaHwshg6HaRoVAUF8yKrpgPDdr8UnGmbu_oqJdT5R0076; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul; SIDCC=AKEyXzXD-p7ce795QI5suCwF3N8tbPGTxZJRBuC26qUoi_K0CYxYXBkyWrFHVYTk_Py0m8YT',
+    color: '#22c55e'
+  },
+  {
+    id: 'account5',
+    name: 'Hesap 5',
+    cookie: 'APISID=p-cVv3d9lafw5aKv/A_EePU8JXialG4kyO; SAPISID=5hvJXhyfgj9gQZIM/A9qThmA47Y8rwKGUW; __Secure-1PAPISID=5hvJXhyfgj9gQZIM/A9qThmA47Y8rwKGUW; __Secure-3PAPISID=5hvJXhyfgj9gQZIM/A9qThmA47Y8rwKGUW; SID=g.a0007wj-nOEbnE-TKzUSzVYveI4Jdk1J329qyNjZZbSdvZpODJd6KGSk4S9NulD0BMmFUBb5PQACgYKAWcSARESFQHGX2MilBnU7wWUTNFK3ix0YCnXAxoVAUF8yKpVOiOo0QiE64tgISNqARas0076; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul; SIDCC=AKEyXzWmetDtzQAIR12bd1g1gpx2HedO56UAlGTZ0d7nAhfv5N3ijnKxgYLlKI0VdN3vrE3b7A',
+    color: '#3b82f6'
+  },
+  {
+    id: 'account6',
+    name: 'Hesap 6',
+    cookie: 'APISID=J5z2td3Zi9bwS39c/AVUWI8Cin8GGlNuDq; SAPISID=H5Jf5R4IWTLwD_63/ArAeppNOTjLqD8_Zp; __Secure-1PAPISID=H5Jf5R4IWTLwD_63/ArAeppNOTjLqD8_Zp; __Secure-3PAPISID=H5Jf5R4IWTLwD_63/ArAeppNOTjLqD8_Zp; SID=g.a0007witLGYeZtMXREw3EngxjlByGmaLfsU2nW7Y92dtTHjDSkxadWfJgb4vAhv2OFdd3hOvhQACgYKAQkSARESFQHGX2MiMKLDug4uJUXVZkfKh6b4choVAUF8yKqiYcUntPznSuquaSGr1QK-0076; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul&f7=100; SIDCC=AKEyXzUulDpfAjQaWTK_lwKBnesodZH3z6XRKfFJOWnUfVMXvYOqyP82_6sVmhRLjTfNjR-D',
+    color: '#a855f7'
+  },
+  {
+    id: 'account7',
+    name: 'Hesap 7',
+    cookie: 'APISID=EtVCexDJ62ig1UWs/A6g9qgrix0LJZFm94; SAPISID=gQErz8A3FL5gPXB5/AlPUmWcf_61zvsjIT; __Secure-1PAPISID=gQErz8A3FL5gPXB5/AlPUmWcf_61zvsjIT; __Secure-3PAPISID=gQErz8A3FL5gPXB5/AlPUmWcf_61zvsjIT; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul; SID=g.a0007wiZmWXQeCyvmpbYjzR2CR-f6i09DC0-9_ioVdeRqzYOn8BPn4wue3XGXNJHkJ7EV7KxqgACgYKAfcSARASFQHGX2MiUMFdi2NgZ0ut9USroZA6bxoVAUF8yKqPlw0nF3Mad2p2AxUAKbrV0076; SIDCC=AKEyXzXhL_blwH_3Ga6b_j_0rJbwDS-gxMfcWoa-e7v9qKG0gVDU_3A3qZ_LtFxMOfDVw4H1',
+    color: '#ec4899'
+  },
+  {
+    id: 'account8',
+    name: 'Hesap 8',
+    cookie: 'APISID=PX5md13QTHAQb1RA/AuQcrGteoti1sgHQR; SAPISID=IFSgW1wGH3ds1A56/AvlNdEQTK-8YJg-gG; __Secure-1PAPISID=IFSgW1wGH3ds1A56/AvlNdEQTK-8YJg-gG; __Secure-3PAPISID=IFSgW1wGH3ds1A56/AvlNdEQTK-8YJg-gG; SID=g.a0007wh83Etee3mhz_mOc2OxHgOcJkXqBVBZu7sCm9i3IPszeScwXJxicAsD-W1Z1JUU1a0BawACgYKAXkSARUSFQHGX2MisdU5KVB38wN56I1HdNik5xoVAUF8yKradihx0PHgqkCVEpEQcpmc0076; PREF=f4=4000000&f6=40000000&tz=Europe.Istanbul; SIDCC=AKEyXzV0eZqmEwd9mGUFs1zlCSUmrOlblNhy443ZaazXwzwPYKyygs_98vatfVdpGlK9IUwC',
+    color: '#06b6d4'
+  }
+];

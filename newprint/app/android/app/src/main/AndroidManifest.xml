@@ -1,0 +1,500 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/AppTheme">
+
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:exported="true">
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+
+        <!-- Firebase Listener Service -->
+        <service
+            android:name="com.mxw01.printpro.printer.FirebaseListenerService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+        
+        <!-- ✅ GÜÇLÜ ARKA PLAN SERVİSİ -->
+        <service
+            android:name="com.mxw01.printpro.printer.PowerfulBackgroundService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+        
+        <!-- YouTube Live Monitor Service -->
+        <service
+            android:name="com.mxw01.printpro.youtube.YouTubeLiveMonitorService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+        
+        <!-- Chat Bot Service -->
+        <service
+            android:name="com.mxw01.printpro.chatbot.ChatBotService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_chat_bot" />
+        </service>
+        
+        <!-- ✅ Multi-Bot Chat Service (HYBRID: InnerTube + WebView) -->
+        <service
+            android:name="com.mxw01.printpro.chatbot.MultiChatBotService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="dataSync" />
+        
+        <!-- InnerTube Chat Bot Service (Cookie-based, API-free) -->
+        <service
+            android:name="com.mxw01.printpro.chatbot.InnerTubeChatBotService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_innertube_chat_bot" />
+        </service>
+        
+        <!-- Headless WebView Chat Bot Services - Her hesap için AYRI PROCESS -->
+        <!-- ✅ Dinamik hesap desteği - 10 hesaba kadar -->
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount1"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc1">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount2"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc2">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount3"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc3">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount4"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc4">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount5"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc5">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount6"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc6">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount7"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc7">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount8"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc8">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount9"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc9">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <service
+            android:name=".chatbot.HeadlessWebViewBotAccount10"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse"
+            android:process=":bot_acc10">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_headless_webview_chat_bot" />
+        </service>
+        
+        <!-- Account Login Activities - Her hesap için AYRI PROCESS -->
+        <activity
+            android:name=".chatbot.AccountLoginActivity1"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc1" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity2"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc2" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity3"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc3" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity4"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc4" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity5"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc5" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity6"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc6" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity7"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc7" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity8"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc8" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity9"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc9" />
+        
+        <activity
+            android:name=".chatbot.AccountLoginActivity10"
+            android:exported="false"
+            android:theme="@style/AppTheme"
+            android:label="YouTube Hesap Girişi"
+            android:process=":bot_acc10" />
+        
+        <!-- WebView Foreground Chat Bot Service (EN GÜÇLÜ VE STABİL - ÇALIŞAN YÖNTEM) -->
+        <service
+            android:name="com.mxw01.printpro.chatbot.WebViewChatBotForegroundService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="youtube_webview_foreground_chat_bot" />
+        </service>
+        
+        <!-- Voice Morph Service -->
+        <service
+            android:name="com.mxw01.printpro.voicemorph.VoiceChangerService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="microphone"
+            android:stopWithTask="false" />
+        
+        <!-- Persistent WebView Service - Kalıcı oturum servisi -->
+        <service
+            android:name="com.mxw01.printpro.chatbot.PersistentWebViewService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="persistent_youtube_session" />
+        </service>
+        
+        <!-- Chat Bot Activity -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme" />
+        
+        <!-- Chat Bot Activity 2 - Chrome Custom Tabs -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotActivity2"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme" />
+        
+        <!-- YouTube Cookie Extractor Activity -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeCookieExtractorActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        
+        <!-- YouTube OAuth Activity - Chrome Custom Tabs ile güvenli giriş -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeOAuthActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme" />
+        
+        <!-- Browser Login Activity - Sistem tarayıcısı ile giriş -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.BrowserLoginActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme" />
+        
+        <!-- Manual Cookie Entry Activity - Manuel cookie girişi -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.ManualCookieEntryActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustResize" />
+        
+        <!-- Persistent Login Activity - Kalıcı oturum girişi -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.PersistentLoginActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:hardwareAccelerated="true" />
+        
+        <!-- YouTube Chat Bot WebView Activity (Yeni - Hepsi bir arada) -->
+        <!-- HER BOT İÇİN AYRI PROCESS - 5 FARKLI ACTIVITY -->
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotWebViewActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:hardwareAccelerated="true"
+            android:process=":chatbot_default" />
+        
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotWebViewActivity2"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:hardwareAccelerated="true"
+            android:process=":chatbot_bot2" />
+        
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotWebViewActivity3"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:hardwareAccelerated="true"
+            android:process=":chatbot_bot3" />
+        
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotWebViewActivity4"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:hardwareAccelerated="true"
+            android:process=":chatbot_bot4" />
+        
+        <activity
+            android:name="com.mxw01.printpro.chatbot.YouTubeChatBotWebViewActivity5"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/AppTheme"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:hardwareAccelerated="true"
+            android:process=":chatbot_bot5" />
+        
+        <!-- Chat Bot Boot Receiver -->
+        <receiver
+            android:name="com.mxw01.printpro.chatbot.ChatBotBootReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        
+        <!-- Boot Receiver - Telefon açılınca otomatik başlat -->
+        <receiver
+            android:name="com.mxw01.printpro.printer.BootReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+        
+        <!-- ✅ GÜÇLÜ SERVİS İÇİN BOOT RECEIVER -->
+        <receiver
+            android:name="com.mxw01.printpro.printer.BootReceiverPowerful"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+    <!-- Permissions -->
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    
+    <!-- Voice Morph Permissions -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    
+    <!-- Bluetooth Permissions -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    
+    <!-- Location Permission (required for Bluetooth on Android < 12) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    
+    <!-- Foreground Service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    
+    <!-- Notification Permission (Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    
+    <!-- Storage -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    
+    <!-- Battery and Boot -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    
+    <!-- ✅ ARKA PLAN GÜCÜ - MAXIMUM İZİNLER -->
+    <!-- Pil optimizasyonundan muaf tutma -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    
+    <!-- Overlay Permission - Diğer uygulamaların üzerinde göster -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    
+    <!-- Exact Alarm - Android 12+ için kesin alarm -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    
+    <!-- Arka planda çalışma -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    
+    <!-- Sistem ayarlarını değiştirme (pil optimizasyonu için) -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    
+    <!-- Ağ durumu -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    
+    <!-- Telefon durumu (arka plan için) -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    
+    <!-- Bluetooth Features -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
+</manifest>

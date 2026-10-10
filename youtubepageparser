@@ -1,0 +1,50 @@
+Sorun çok net. Kotlin kodunda değil, **Firestore Security Rules**'da:
+
+```
+PERMISSION_DENIED: Missing or insufficient permissions.
+```
+
+Super Chat mükemmel algılanıyor — `@shoup15u27 - $10,00`, `@JennaB-l2m - $1,99`, `Üyelik Hediyesi` hepsi geliyor. Sadece Firestore yazma izni yok.
+
+**Sebep:** Servis `users/@shoup15u27` dokümanına yazmaya çalışıyor ama Rules `request.auth.uid == userId` diyor — YouTube handle ile Firebase UID eşleşmiyor.
+
+Firebase Console → Firestore → Rules'a git, şunu yapıştır:
+
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Mevcut kullanıcı kuralların — bunları koru
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      
+      match /transactions/{txId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // YouTube bağış logları — giriş yapmış herhangi biri yazabilir
+    match /youtube_donations/{docId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+
+    // YouTube oturumları
+    match /youtube_sessions/{sessionId} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+```
+
+---
+
+Ama asıl sorun şu: `FirebaseBalanceManager` içinde `userId` olarak YouTube handle (`@shoup15u27`) kullanılıyor, Firestore'daki kullanıcı dokümanı ise Firebase Auth UID ile kayıtlı.
+
+**`FirebaseBalanceManager`'ındaki `addBalance` fonksiyonunda userId ne geliyor?**
+
+Eğer servis `FirebaseAuth.getInstance().currentUser?.uid` ile başlatılıyorsa — bu **senin** Firebase UID'in olmalı. Yani `users/{senin_uid}` dokümanına yazmalı, `@shoup15u27`'nin UID'ine değil.
+
+Loglara bakınca `User: @shoup15u27` yazıyor — bu YouTube kullanıcısının adı, senin Firebase UID'in değil. `FirebaseBalanceManager.addBalance()` çağrısında `userId` parametresi olarak ne gönderiyorsun?

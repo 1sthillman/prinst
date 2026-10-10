@@ -1,0 +1,25 @@
+# Node modules
+node_modules/
+
+# Build directories
+newprint/app/android/build/
+newprint/app/android/.gradle/
+newprint/app/android/.kotlin/
+newprint/app/android/app/build/
+newprint/app/android/app/.cxx/
+newprint/app/android/capacitor-cordova-android-plugins/build/
+newprint/app/dist/
+
+# IDE
+.vscode/
+.idea/
+
+# APK files (optional - uncomment if you don't want to track APKs)
+# *.apk
+
+# Log files
+*.log
+
+# Environment files
+.env
+.env.local
